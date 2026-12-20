@@ -2,24 +2,26 @@
   "use strict";
 
   const SHARE_URL = "https://snowcomingsoon.github.io/cfr-pistoia-live/";
-  const AUTO_REFRESH_SEC = 30;
+  const AUTO_REFRESH_SEC = 60;
 
-  // Ordered fastest/freshest first: direct proxy -> GitHub API raw (60s edge, zero raw-CDN lag) -> raw -> local static
+  // Ordered fastest/freshest first: direct proxy -> GitHub API raw (limited to stay under 60 req/hr) -> raw -> local static
   const DATA_SOURCES = [
-    { url: "./api/cfr", headers: {}, tag: "diretta live", skipOnGhPages: true },
+    { url: "./api/cfr", headers: {}, tag: "diretta live", skipOnGhPages: true, isGhApi: false },
     {
       url: "https://api.github.com/repos/snowcomingsoon/cfr-pistoia-live/contents/live-cfr.json?ref=data",
       headers: { Accept: "application/vnd.github.raw+json" },
       tag: "sync CFR live",
       skipOnGhPages: false,
+      isGhApi: true,
     },
     {
       url: "https://raw.githubusercontent.com/snowcomingsoon/cfr-pistoia-live/data/live-cfr.json",
       headers: {},
       tag: "sync CFR",
       skipOnGhPages: false,
+      isGhApi: false,
     },
-    { url: "./data/live-cfr.json", headers: {}, tag: "snapshot", skipOnGhPages: false },
+    { url: "./data/live-cfr.json", headers: {}, tag: "snapshot", skipOnGhPages: false, isGhApi: false },
   ];
 
   const COMUNI_PRESETS = [
@@ -52,6 +54,7 @@
     prevLevels: {},
     changedIds: new Set(),
     activeSourceTag: "",
+    pollCount: 0,
     countdownSec: AUTO_REFRESH_SEC,
     soundEnabled: false,
     alertScope: "pt",
@@ -209,9 +212,13 @@
     let loaded = null;
     let sourceTag = "";
     const isGhPages = location.hostname.endsWith("github.io");
+    const isInitial = !state.data;
+    if (!isInitial && !manual) state.pollCount += 1;
+    const allowGhApi = isInitial || manual || (state.pollCount % 3 === 0);
 
     for (const src of DATA_SOURCES) {
       if (src.skipOnGhPages && isGhPages) continue;
+      if (src.isGhApi && !allowGhApi) continue;
       try {
         const candidate = await fetchJsonWithTimeout(src, 9000);
         if (candidate && Array.isArray(candidate.hydro) && candidate.hydro.length > 0) {
@@ -229,7 +236,7 @@
 
     if (!loaded) {
       $("liveDot").classList.add("stale");
-      notice.textContent = "Connessione CFR temporaneamente lenta. Nuovo tentativo automatico tra 30 secondi.";
+      notice.textContent = "Connessione CFR temporaneamente lenta. Nuovo tentativo automatico tra 60 secondi.";
       notice.classList.remove("hidden");
       return;
     }
@@ -258,8 +265,6 @@
 
     state.data = loaded;
     state.activeSourceTag = sourceTag;
-    notice.classList.add("hidden");
-    $("liveDot").classList.remove("stale");
 
     if (state.soundEnabled && (anyCrossed || anyCriticalRise)) {
       playAlertChime(anyCrossed);
@@ -277,14 +282,29 @@
     if (!state.data) return;
     const stamp = state.data.generatedAtRome || "";
     const timePart = stamp.split(" ")[1] || stamp;
+    const diffMin = state.data.generatedAt
+      ? Math.max(0, (Date.now() - new Date(state.data.generatedAt).getTime()) / 60000)
+      : 0;
     const age = freshnessLabel(state.data.generatedAt);
-    $("syncText").textContent = `LIVE ${timePart} · ${age}`;
+    const isStale = diffMin > 15;
+    const notice = $("statusNotice");
+
+    $("syncText").textContent = isStale ? `Dati fermi ${timePart} · ${age}` : `LIVE ${timePart} · ${age}`;
     $("heroFreshness").textContent = `Sync CFR: ${stamp} (${age})`;
     $("heroCountdown").textContent = `Check live tra ${String(state.countdownSec).padStart(2, "0")}s`;
 
     const maxSev = state.data.summary?.pistoiaMaxAlertSeverity ?? 0;
     const hasRed = (state.data.summary?.hydroPtRed ?? 0) > 0;
-    $("liveDot").classList.toggle("alert-live", hasRed || maxSev >= 2);
+    const dot = $("liveDot");
+    dot.classList.toggle("stale", isStale);
+    dot.classList.toggle("alert-live", !isStale && (hasRed || maxSev >= 2));
+
+    if (isStale) {
+      notice.textContent = `Dati CFR non aggiornati da ${Math.round(diffMin)} minuti — verifica in corso.`;
+      notice.classList.remove("hidden");
+    } else {
+      notice.classList.add("hidden");
+    }
   }
 
   function renderAll() {

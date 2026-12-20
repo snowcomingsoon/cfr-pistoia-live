@@ -2,11 +2,14 @@ name: Aggiorna dati CFR Toscana
 
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    # Rete di sicurezza ai minuti 11 e 41 se la catena automatica si interrompe.
+    - cron: "11 * * * *"
+    - cron: "41 * * * *"
   workflow_dispatch:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: update-cfr-data
@@ -15,7 +18,7 @@ concurrency:
 jobs:
   fetch-and-publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 35
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -27,20 +30,17 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Fetch live CFR Toscana telemetry
-        run: python scripts/fetch_cfr.py --out /tmp/live-cfr.json
+      - name: Raccolta continua CFR ogni 3 minuti (25 min per giro)
+        id: collect
+        run: python scripts/collect_loop.py
+        env:
+          LOOP_SECONDS: "1500"
+          INTERVAL_SECONDS: "180"
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
 
-      - name: Publish live-cfr.json to orphan data branch
-        run: |
-          set -euo pipefail
-          rm -rf /tmp/cfr-data-branch
-          mkdir -p /tmp/cfr-data-branch
-          cp /tmp/live-cfr.json /tmp/cfr-data-branch/live-cfr.json
-          cd /tmp/cfr-data-branch
-          git init -b data
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add live-cfr.json
-          git commit -m "Aggiornamento CFR $(date -u +'%Y-%m-%d %H:%M UTC')"
-          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
-          git push --force origin data
+      - name: Avvia il giro successivo (24/7)
+        if: ${{ !cancelled() && steps.collect.outputs.chain == '1' }}
+        run: gh workflow run update-cfr.yml --ref main -R "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
