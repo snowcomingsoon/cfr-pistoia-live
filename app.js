@@ -49,6 +49,8 @@
     mapLayer: "both",
     expandedHydroId: null,
     expandedPluvioId: null,
+    featuredHydroId: null,
+    featuredPluvioId: null,
     userLocation: null, // { lat, lon, label, inferredZone }
     map: null,
     mapMarkersLayer: null,
@@ -179,11 +181,259 @@
     renderKpis();
     renderGeoResult();
     renderAlerts();
+    renderFeaturedCharts();
     renderHydro();
     renderPluvio();
     if (state.activeTab === "map") {
       renderMapMarkers();
     }
+  }
+
+  function renderFeaturedCharts() {
+    const grid = $("liveChartsGrid");
+    if (!grid || !state.data) return;
+
+    const hydroSeries = state.data.series?.idro || {};
+    const pluvioSeries = state.data.series?.pluvio || {};
+
+    const hydroCandidates = (state.data.hydro || [])
+      .filter((s) => s.isPistoiaArea && (hydroSeries[s.id]?.length || 0) > 2)
+      .slice(0, 6);
+    const pluvioCandidates = (state.data.pluvio || [])
+      .filter((s) => s.province === "PT" && (pluvioSeries[s.id]?.length || 0) > 2)
+      .slice(0, 5);
+
+    if (!state.featuredHydroId || !hydroCandidates.some((s) => s.id === state.featuredHydroId)) {
+      state.featuredHydroId = hydroCandidates[0]?.id || null;
+    }
+    if (!state.featuredPluvioId || !pluvioCandidates.some((s) => s.id === state.featuredPluvioId)) {
+      state.featuredPluvioId = pluvioCandidates[0]?.id || null;
+    }
+
+    const activeHydro = hydroCandidates.find((s) => s.id === state.featuredHydroId);
+    const activePluvio = pluvioCandidates.find((s) => s.id === state.featuredPluvioId);
+
+    const hydroCardHtml = activeHydro
+      ? buildFeaturedHydroCard(activeHydro, hydroCandidates, hydroSeries[activeHydro.id])
+      : `<div class="paper-chart-card"><div class="chart-empty">Nessun grafico idrometrico disponibile al momento.</div></div>`;
+
+    const pluvioCardHtml = activePluvio
+      ? buildFeaturedPluvioCard(activePluvio, pluvioCandidates, pluvioSeries[activePluvio.id])
+      : `<div class="paper-chart-card"><div class="chart-empty">Nessun ietogramma disponibile al momento.</div></div>`;
+
+    grid.innerHTML = hydroCardHtml + pluvioCardHtml;
+
+    grid.querySelectorAll("[data-feat-hydro]").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.featuredHydroId = b.dataset.featHydro;
+        renderFeaturedCharts();
+      });
+    });
+    grid.querySelectorAll("[data-feat-pluvio]").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.featuredPluvioId = b.dataset.featPluvio;
+        renderFeaturedCharts();
+      });
+    });
+
+    if (activeHydro) bindFeaturedHydroTooltip(activeHydro, hydroSeries[activeHydro.id]);
+    if (activePluvio) bindFeaturedPluvioTooltip(activePluvio, pluvioSeries[activePluvio.id]);
+  }
+
+  function buildFeaturedHydroCard(station, candidates, pts) {
+    const W = 540, H = 205, pad = { l: 42, r: 16, t: 18, b: 28 };
+    const vals = pts.map((p) => p.v);
+    let maxV = Math.max(...vals, station.s1 ?? 0, station.s2 ?? 0, 0.5) * 1.1;
+    let minV = Math.min(...vals, 0);
+    if (maxV - minV < 0.2) maxV = minV + 0.5;
+    const xOf = (i) => pad.l + (i / Math.max(1, pts.length - 1)) * (W - pad.l - pad.r);
+    const yOf = (v) => pad.t + (1 - (v - minV) / (maxV - minV)) * (H - pad.t - pad.b);
+
+    const lineD = pts.map((p, i) => `${i === 0 ? "M" : "L"}${xOf(i).toFixed(1)},${yOf(p.v).toFixed(1)}`).join(" ");
+    const areaD = `${lineD} L${xOf(pts.length - 1).toFixed(1)},${(H - pad.b).toFixed(1)} L${xOf(0).toFixed(1)},${(H - pad.b).toFixed(1)} Z`;
+    const peakIdx = pts.reduce((bi, p, i) => (p.v > pts[bi].v ? i : bi), 0);
+
+    const gridLines = [0, 0.25, 0.5, 0.75, 1].map((f) => {
+      const val = minV + f * (maxV - minV);
+      const y = yOf(val);
+      return `<line x1="${pad.l}" y1="${y.toFixed(1)}" x2="${W - pad.r}" y2="${y.toFixed(1)}" stroke="#E6DEC8" stroke-width="1"/>
+              <text x="${pad.l - 6}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#6C6256" font-size="10.5" font-family="JetBrains Mono, monospace">${val.toFixed(1)}</text>`;
+    }).join("");
+
+    const s1Line = station.s1 !== null
+      ? `<line x1="${pad.l}" y1="${yOf(station.s1).toFixed(1)}" x2="${W - pad.r}" y2="${yOf(station.s1).toFixed(1)}" stroke="#C9A034" stroke-width="1.6" stroke-dasharray="5 4"/>
+         <text x="${pad.l + 4}" y="${Math.max(12, yOf(station.s1) - 4).toFixed(1)}" fill="#7A5A12" font-size="10.5" font-weight="700">S1 ${fmt(station.s1)} m</text>`
+      : "";
+    const s2Line = station.s2 !== null
+      ? `<line x1="${pad.l}" y1="${yOf(station.s2).toFixed(1)}" x2="${W - pad.r}" y2="${yOf(station.s2).toFixed(1)}" stroke="#BF5656" stroke-width="1.6" stroke-dasharray="5 4"/>
+         <text x="${pad.l + 4}" y="${Math.max(12, yOf(station.s2) - 4).toFixed(1)}" fill="#8A2C2C" font-size="10.5" font-weight="700">S2 ${fmt(station.s2)} m</text>`
+      : "";
+
+    const xLabels = [0, Math.floor(pts.length / 2), pts.length - 1].map((i) =>
+      `<text x="${xOf(i).toFixed(1)}" y="${H - 7}" text-anchor="${i === 0 ? "start" : (i === pts.length - 1 ? "end" : "middle")}" fill="#6C6256" font-size="10.5" font-family="JetBrains Mono, monospace">${esc(pts[i].t)}</text>`
+    ).join("");
+
+    const strokeCol = station.severity === 3 ? "#BF5656" : (station.severity === 2 ? "#B88C24" : "#3D6E7B");
+    const fillCol = station.severity === 3 ? "rgba(191,86,86,0.16)" : (station.severity === 2 ? "rgba(201,160,52,0.16)" : "rgba(61,110,123,0.14)");
+    const pills = candidates.map((c) => `
+      <button type="button" class="chart-pill sev-${c.severity}${c.id === station.id ? " active" : ""}" data-feat-hydro="${esc(c.id)}">
+        ${esc(c.river)} · ${esc(c.cleanName)}
+      </button>`).join("");
+
+    return `
+      <article class="paper-chart-card">
+        <div class="featured-chart-head">
+          <div>
+            <div class="featured-chart-title">Livello idrometrico (48 ore) — ${esc(station.river)} ${esc(station.cleanName)}</div>
+            <div class="featured-chart-sub">Picco <span class="mono">${fmt(pts[peakIdx].v)} m</span> (${esc(pts[peakIdx].t)}) · <span id="feat-hydro-readout" class="mono">Tocca o passa sul grafico</span></div>
+          </div>
+          <div class="featured-chart-value">
+            <strong class="mono">${fmt(station.level)} m ${esc(station.trend || "")}</strong>
+            <span class="badge ${badgeClass(station.status)}">${esc(station.status)}</span>
+          </div>
+        </div>
+        <div class="chart-pills">${pills}</div>
+        <div class="chart-svg-wrap">
+          <svg viewBox="0 0 ${W} ${H}" class="featured-svg" id="feat-hydro-svg" role="img" aria-label="Grafico livello 48 ore ${esc(station.river)} ${esc(station.cleanName)}">
+            ${gridLines}
+            <path d="${areaD}" fill="${fillCol}"/>
+            <path d="${lineD}" fill="none" stroke="${strokeCol}" stroke-width="2.4" stroke-linejoin="round"/>
+            ${s1Line}
+            ${s2Line}
+            <circle cx="${xOf(peakIdx).toFixed(1)}" cy="${yOf(pts[peakIdx].v).toFixed(1)}" r="3.6" fill="${strokeCol}" stroke="#FCF9F2" stroke-width="1.5"/>
+            <line id="feat-hydro-cursor" x1="-10" y1="${pad.t}" x2="-10" y2="${H - pad.b}" stroke="#2C2620" stroke-width="1" stroke-dasharray="2 2" opacity="0"/>
+            <circle id="feat-hydro-dot" cx="-10" cy="-10" r="4.5" fill="${strokeCol}" stroke="#FCF9F2" stroke-width="2" opacity="0"/>
+            ${xLabels}
+          </svg>
+        </div>
+      </article>`;
+  }
+
+  function bindFeaturedHydroTooltip(station, pts) {
+    const svg = $("feat-hydro-svg");
+    if (!svg || !pts.length) return;
+    const W = 540, H = 205, pad = { l: 42, r: 16, t: 18, b: 28 };
+    const vals = pts.map((p) => p.v);
+    let maxV = Math.max(...vals, station.s1 ?? 0, station.s2 ?? 0, 0.5) * 1.1;
+    let minV = Math.min(...vals, 0);
+    if (maxV - minV < 0.2) maxV = minV + 0.5;
+    const update = (clientX) => {
+      const rect = svg.getBoundingClientRect();
+      const relX = ((clientX - rect.left) / rect.width) * W;
+      const frac = Math.max(0, Math.min(1, (relX - pad.l) / (W - pad.l - pad.r)));
+      const idx = Math.round(frac * (pts.length - 1));
+      const p = pts[idx];
+      const cx = pad.l + (idx / Math.max(1, pts.length - 1)) * (W - pad.l - pad.r);
+      const cy = pad.t + (1 - (p.v - minV) / (maxV - minV)) * (H - pad.t - pad.b);
+      $("feat-hydro-cursor").setAttribute("x1", cx.toFixed(1));
+      $("feat-hydro-cursor").setAttribute("x2", cx.toFixed(1));
+      $("feat-hydro-cursor").setAttribute("opacity", "0.55");
+      $("feat-hydro-dot").setAttribute("cx", cx.toFixed(1));
+      $("feat-hydro-dot").setAttribute("cy", cy.toFixed(1));
+      $("feat-hydro-dot").setAttribute("opacity", "1");
+      $("feat-hydro-readout").textContent = `${p.t} → ${fmt(p.v)} m`;
+    };
+    svg.addEventListener("mousemove", (e) => update(e.clientX));
+    svg.addEventListener("touchmove", (e) => { if (e.touches[0]) update(e.touches[0].clientX); }, { passive: true });
+  }
+
+  function buildFeaturedPluvioCard(station, candidates, pts) {
+    const W = 540, H = 205, pad = { l: 42, r: 40, t: 18, b: 28 };
+    const maxCum = Math.max(...pts.map((p) => p.cum), 10) * 1.1;
+    const maxInc = Math.max(...pts.map((p) => p.inc), 1) * 1.25;
+    const xOf = (i) => pad.l + (i / Math.max(1, pts.length - 1)) * (W - pad.l - pad.r);
+    const yCum = (v) => pad.t + (1 - v / maxCum) * (H - pad.t - pad.b);
+    const yInc = (v) => pad.t + (1 - v / maxInc) * (H - pad.t - pad.b);
+    const barW = Math.max(1.6, (W - pad.l - pad.r) / pts.length - 0.5);
+
+    const bars = pts.map((p, i) => {
+      if (p.inc <= 0) return "";
+      const y = yInc(p.inc);
+      return `<rect x="${(xOf(i) - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, H - pad.b - y).toFixed(1)}" fill="rgba(61,110,123,0.34)"/>`;
+    }).join("");
+    const lineD = pts.map((p, i) => `${i === 0 ? "M" : "L"}${xOf(i).toFixed(1)},${yCum(p.cum).toFixed(1)}`).join(" ");
+    const grid = [0, 0.25, 0.5, 0.75, 1].map((f) => {
+      const val = f * maxCum;
+      const y = yCum(val);
+      return `<line x1="${pad.l}" y1="${y.toFixed(1)}" x2="${W - pad.r}" y2="${y.toFixed(1)}" stroke="#E6DEC8" stroke-width="1"/>
+              <text x="${pad.l - 6}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#6C6256" font-size="10.5" font-family="JetBrains Mono, monospace">${val.toFixed(0)}</text>`;
+    }).join("");
+    const xLabels = [0, Math.floor(pts.length / 2), pts.length - 1].map((i) =>
+      `<text x="${xOf(i).toFixed(1)}" y="${H - 7}" text-anchor="${i === 0 ? "start" : (i === pts.length - 1 ? "end" : "middle")}" fill="#6C6256" font-size="10.5" font-family="JetBrains Mono, monospace">${esc(pts[i].t)}</text>`
+    ).join("");
+    const pills = candidates.map((c) => `
+      <button type="button" class="chart-pill${c.id === station.id ? " active" : ""}" data-feat-pluvio="${esc(c.id)}">
+        ${esc(c.cleanName)}
+      </button>`).join("");
+
+    return `
+      <article class="paper-chart-card">
+        <div class="featured-chart-head">
+          <div>
+            <div class="featured-chart-title">Pioggia cumulata e scatti 15' — ${esc(station.cleanName)}</div>
+            <div class="featured-chart-sub">Zona ${esc(station.zone)} · <span id="feat-pluvio-readout" class="mono">Tocca o passa sul grafico</span></div>
+          </div>
+          <div class="featured-chart-value">
+            <strong class="mono">${fmt(station.mm24h, 1)} mm</strong>
+            <span class="featured-chart-sub mono">24h · Rate ${fmt(station.rainRateMmH, 1)} mm/h</span>
+          </div>
+        </div>
+        <div class="chart-pills">${pills}</div>
+        <div class="chart-svg-wrap">
+          <svg viewBox="0 0 ${W} ${H}" class="featured-svg" id="feat-pluvio-svg" role="img" aria-label="Ietogramma 48 ore ${esc(station.cleanName)}">
+            ${grid}
+            ${bars}
+            <path d="${lineD}" fill="none" stroke="#3D6E7B" stroke-width="2.4" stroke-linejoin="round"/>
+            <line id="feat-pluvio-cursor" x1="-10" y1="${pad.t}" x2="-10" y2="${H - pad.b}" stroke="#2C2620" stroke-width="1" stroke-dasharray="2 2" opacity="0"/>
+            <circle id="feat-pluvio-dot" cx="-10" cy="-10" r="4.5" fill="#3D6E7B" stroke="#FCF9F2" stroke-width="2" opacity="0"/>
+            ${xLabels}
+            <text x="${W - pad.r + 5}" y="${pad.t + 8}" fill="#6C6256" font-size="10" font-family="JetBrains Mono, monospace">mm</text>
+          </svg>
+        </div>
+      </article>`;
+  }
+
+  function bindFeaturedPluvioTooltip(station, pts) {
+    const svg = $("feat-pluvio-svg");
+    if (!svg || !pts.length) return;
+    const W = 540, H = 205, pad = { l: 42, r: 40, t: 18, b: 28 };
+    const maxCum = Math.max(...pts.map((p) => p.cum), 10) * 1.1;
+    const update = (clientX) => {
+      const rect = svg.getBoundingClientRect();
+      const relX = ((clientX - rect.left) / rect.width) * W;
+      const frac = Math.max(0, Math.min(1, (relX - pad.l) / (W - pad.l - pad.r)));
+      const idx = Math.round(frac * (pts.length - 1));
+      const p = pts[idx];
+      const cx = pad.l + (idx / Math.max(1, pts.length - 1)) * (W - pad.l - pad.r);
+      const cy = pad.t + (1 - p.cum / maxCum) * (H - pad.t - pad.b);
+      $("feat-pluvio-cursor").setAttribute("x1", cx.toFixed(1));
+      $("feat-pluvio-cursor").setAttribute("x2", cx.toFixed(1));
+      $("feat-pluvio-cursor").setAttribute("opacity", "0.55");
+      $("feat-pluvio-dot").setAttribute("cx", cx.toFixed(1));
+      $("feat-pluvio-dot").setAttribute("cy", cy.toFixed(1));
+      $("feat-pluvio-dot").setAttribute("opacity", "1");
+      $("feat-pluvio-readout").textContent = `${p.t} → ${fmt(p.cum, 1)} mm (+${fmt(p.inc, 1)}/15')`;
+    };
+    svg.addEventListener("mousemove", (e) => update(e.clientX));
+    svg.addEventListener("touchmove", (e) => { if (e.touches[0]) update(e.touches[0].clientX); }, { passive: true });
+  }
+
+  function buildSparklineSvg(station) {
+    const pts = state.data.series?.idro?.[station.id];
+    if (!pts || pts.length < 4) return "";
+    const W = 90, H = 24;
+    const vals = pts.map((p) => p.v);
+    let maxV = Math.max(...vals, station.s1 ?? 0, station.s2 ?? 0, 0.3) * 1.05;
+    let minV = Math.min(...vals, 0);
+    if (maxV - minV < 0.15) maxV = minV + 0.3;
+    const step = Math.max(1, Math.floor(pts.length / 26));
+    const samp = pts.filter((_, i) => i % step === 0 || i === pts.length - 1);
+    const xOf = (i) => (i / Math.max(1, samp.length - 1)) * W;
+    const yOf = (v) => 2 + (1 - (v - minV) / (maxV - minV)) * (H - 4);
+    const d = samp.map((p, i) => `${i === 0 ? "M" : "L"}${xOf(i).toFixed(1)},${yOf(p.v).toFixed(1)}`).join(" ");
+    const col = station.severity === 3 ? "#BF5656" : (station.severity === 2 ? "#B88C24" : "#3D6E7B");
+    const s2y = station.s2 !== null ? `<line x1="0" y1="${yOf(station.s2).toFixed(1)}" x2="${W}" y2="${yOf(station.s2).toFixed(1)}" stroke="#BF5656" stroke-width="0.9" stroke-dasharray="2 2" opacity="0.65"/>` : "";
+    return `<div class="spark-box" title="Andamento 48h"><svg viewBox="0 0 ${W} ${H}" width="90" height="24" aria-hidden="true">${s2y}<path d="${d}" fill="none" stroke="${col}" stroke-width="1.7" stroke-linejoin="round"/></svg></div>`;
   }
 
   function renderKpis() {
@@ -308,10 +558,13 @@
               </div>
             </div>
             <div class="gauge-wrap">
-              <div class="gauge-track" aria-hidden="true">
-                <div class="gauge-fill sev-${s.severity}" style="width:${fillPct.toFixed(1)}%"></div>
-                ${s1Pct !== null ? `<div class="gauge-tick s1" style="left:${s1Pct.toFixed(1)}%" title="Soglia 1: ${fmt(s.s1)} m"></div>` : ""}
-                ${s2Pct !== null ? `<div class="gauge-tick s2" style="left:${s2Pct.toFixed(1)}%" title="Soglia 2: ${fmt(s.s2)} m"></div>` : ""}
+              <div class="spark-row">
+                <div class="gauge-track" style="flex:1" aria-hidden="true">
+                  <div class="gauge-fill sev-${s.severity}" style="width:${fillPct.toFixed(1)}%"></div>
+                  ${s1Pct !== null ? `<div class="gauge-tick s1" style="left:${s1Pct.toFixed(1)}%" title="Soglia 1: ${fmt(s.s1)} m"></div>` : ""}
+                  ${s2Pct !== null ? `<div class="gauge-tick s2" style="left:${s2Pct.toFixed(1)}%" title="Soglia 2: ${fmt(s.s2)} m"></div>` : ""}
+                </div>
+                ${buildSparklineSvg(s)}
               </div>
               <div class="gauge-meta mono">
                 <span>${hasThresholds ? `Soglia 1: ${fmt(s.s1)} m · Soglia 2: ${fmt(s.s2)} m` : "Soglie non definite"}</span>

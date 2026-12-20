@@ -546,7 +546,7 @@ def fetch_cfr_data(include_series: bool = True) -> dict[str, object]:
     if include_series:
         idro_targets = [str(s["id"]) for s in hydro if s["isPistoiaArea"] and s["hasGraph"]]
         pluvio_targets = [str(s["id"]) for s in pluvio if s["province"] == "PT" and s["hasGraph"]]
-        with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=10) as ex:
             idro_futs = [ex.submit(fetch_detail_idro, sid) for sid in idro_targets]
             pluvio_futs = [ex.submit(fetch_detail_pluvio, sid) for sid in pluvio_targets]
             for f in concurrent.futures.as_completed(idro_futs):

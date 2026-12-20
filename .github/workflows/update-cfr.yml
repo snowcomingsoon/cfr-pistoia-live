@@ -33,13 +33,13 @@ jobs:
       - name: Publish live-cfr.json to orphan data branch
         run: |
           set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           rm -rf /tmp/cfr-data-branch
           mkdir -p /tmp/cfr-data-branch
           cp /tmp/live-cfr.json /tmp/cfr-data-branch/live-cfr.json
           cd /tmp/cfr-data-branch
           git init -b data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add live-cfr.json
           git commit -m "Aggiornamento CFR $(date -u +'%Y-%m-%d %H:%M UTC')"
           git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
