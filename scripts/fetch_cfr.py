@@ -192,7 +192,7 @@ def downsample_pluvio(points: list[tuple[str, float]], step: int = 3) -> list[di
 def fetch_detail_idro(station_id: str) -> tuple[str, list[dict[str, object]]]:
     url = f"{BASE}/monitoraggio/dettaglio.php?id={station_id}&type=idro"
     try:
-        raw = fetch_text(url, timeout=18)
+        raw = fetch_text(url, timeout=8)
         pts = parse_detail_series(raw)
         return station_id, downsample_hydro(pts, step=3)
     except Exception:
@@ -202,7 +202,7 @@ def fetch_detail_idro(station_id: str) -> tuple[str, list[dict[str, object]]]:
 def fetch_detail_pluvio(station_id: str) -> tuple[str, list[dict[str, object]]]:
     url = f"{BASE}/monitoraggio/dettaglio.php?id={station_id}&type=pluvio"
     try:
-        raw = fetch_text(url, timeout=18)
+        raw = fetch_text(url, timeout=8)
         pts = parse_detail_series(raw)
         return station_id, downsample_pluvio(pts, step=3)
     except Exception:

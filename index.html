@@ -3,27 +3,27 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>IdroPistoia Live — Dati idrometrici, pioggia e allerte CFR Toscana</title>
-  <meta name="description" content="Monitoraggio in tempo reale dei fiumi di Pistoia e bacino Ombrone, millimetri caduti, rain rate e allerte meteo del Centro Funzionale Regione Toscana (CFR), con geolocalizzazione." />
+  <title>IdroPistoia Live — Allerta meteo, fiumi e radar CFR Toscana</title>
+  <meta name="description" content="Sala operativa live per Pistoia: livelli idrometrici in tempo reale, soglie 1 e 2, grafici di piena 48h, radar pioggia animato, rain rate e allerte ufficiali CFR Toscana con GPS." />
   <meta name="theme-color" content="#F5EFE4" />
 
   <!-- Open Graph / WhatsApp Link Preview -->
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="it_IT" />
   <meta property="og:site_name" content="IdroPistoia Live" />
-  <meta property="og:title" content="IdroPistoia Live — Fiumi, pioggia e allerte CFR Pistoia" />
-  <meta property="og:description" content="Livelli idrometrici in tempo reale, soglie 1 e 2, rain rate, pioggia cumulata e allerte ufficiali CFR Toscana per la tua posizione." />
+  <meta property="og:title" content="IdroPistoia Live — Allerta meteo, fiumi e radar CFR Pistoia" />
+  <meta property="og:description" content="Monitoraggio live dei fiumi di Pistoia, soglie di piena, grafici 48h, radar pioggia animato e allerte CFR per la tua posizione." />
   <meta property="og:url" content="https://snowcomingsoon.github.io/cfr-pistoia-live/" />
   <meta property="og:image" content="https://snowcomingsoon.github.io/cfr-pistoia-live/og-card.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="IdroPistoia Live — Fiumi, pioggia e allerte CFR Pistoia" />
-  <meta name="twitter:description" content="Monitoraggio idrometrico, millimetri caduti, rain rate e allerte meteo CFR Toscana per Pistoia." />
+  <meta name="twitter:title" content="IdroPistoia Live — Allerta meteo, fiumi e radar CFR Pistoia" />
+  <meta name="twitter:description" content="Monitoraggio idrometrico in tempo reale, grafici di piena, radar pioggia e allerte CFR Toscana per Pistoia." />
   <meta name="twitter:image" content="https://snowcomingsoon.github.io/cfr-pistoia-live/og-card.jpg" />
 
   <!-- Inline SVG Favicon -->
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233D6E7B'/%3E%3Cpath d='M5 19c3-4 6-4 9 0s6 4 9 0 3-2 4-3' fill='none' stroke='%23FCF9F2' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M5 24c3-3 6-3 9 0s6 3 9 0' fill='none' stroke='%23CFE1E6' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='9' r='3' fill='%23CC7142'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23D95300'/%3E%3Cpath d='M5 19c3-4 6-4 9 0s6 4 9 0 3-2 4-3' fill='none' stroke='%23FCF9F2' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M5 24c3-3 6-3 9 0s6 3 9 0' fill='none' stroke='%23FDE1CE' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='9' r='3' fill='%23FCF9F2'/%3E%3C/svg%3E" />
 
   <!-- Typography -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -39,37 +39,43 @@
   <header class="topbar">
     <div class="container topbar-inner">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
+        <div class="brand-mark" id="brandMark" aria-hidden="true">
           <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
             <path d="M3 16.5c3-4 6.5-4 9.5 0s6.5 4 9.5 0c1-.8 2-1.8 3-2.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
-            <path d="M4 22c2.8-2.6 5.8-2.6 8.6 0s5.8 2.6 8.6 0" stroke="#9AD5EC" stroke-width="2" stroke-linecap="round"/>
-            <circle cx="14" cy="7" r="2.8" fill="#F97316"/>
+            <path d="M4 22c2.8-2.6 5.8-2.6 8.6 0s5.8 2.6 8.6 0" stroke="rgba(252,249,242,0.72)" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="14" cy="7" r="2.8" fill="#FCF9F2"/>
           </svg>
         </div>
         <div class="brand-text">
           <h1>IdroPistoia Live</h1>
           <div class="sync-line">
             <span class="live-dot" id="liveDot" aria-hidden="true"></span>
-            <span id="syncText" class="mono">Caricamento dati CFR...</span>
+            <span id="syncText" class="mono">Connessione CFR...</span>
           </div>
         </div>
       </div>
 
       <div class="header-actions">
-        <button id="refreshBtn" class="icon-btn" type="button" aria-label="Aggiorna dati ora" title="Aggiorna dati">
-          <svg id="refreshIcon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <button id="soundBtn" class="icon-btn" type="button" aria-pressed="false" title="Attiva avviso sonoro se un fiume sale o supera soglia">
+          <svg id="soundIcon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>
+          </svg>
+          <span class="btn-label-desktop" id="soundLabel">Suono off</span>
+        </button>
+        <button id="refreshBtn" class="icon-btn" type="button" aria-label="Aggiorna dati ora" title="Aggiorna dati ora">
+          <svg id="refreshIcon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>
           </svg>
           <span class="btn-label-desktop">Aggiorna</span>
         </button>
         <button id="copyBtn" class="icon-btn" type="button" aria-label="Copia link" title="Copia link">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
           </svg>
-          <span class="btn-label-desktop">Copia link</span>
+          <span class="btn-label-desktop">Copia</span>
         </button>
-        <button id="whatsappBtn" class="wa-btn" type="button" aria-label="Condividi su WhatsApp">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+        <button id="whatsappBtn" class="wa-btn" type="button" aria-label="Invia bollettino su WhatsApp">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
             <path d="M12.04 2a9.92 9.92 0 0 0-8.44 15.13L2 22l5.02-1.56A9.93 9.93 0 1 0 12.04 2Zm5.78 14.08c-.24.68-1.42 1.3-1.95 1.38-.5.07-1.13.1-1.82-.11-.42-.14-.96-.31-1.65-.61-2.91-1.26-4.81-4.2-4.95-4.39-.14-.19-1.18-1.57-1.18-3 0-1.43.75-2.13 1.02-2.42.26-.29.58-.36.77-.36h.55c.18 0 .42-.07.66.5.24.58.82 2 .89 2.15.07.14.12.31.02.5-.1.19-.15.31-.29.48-.14.17-.31.38-.44.51-.14.14-.29.3-.12.59.17.29.75 1.24 1.61 2.01 1.11.99 2.04 1.3 2.33 1.44.29.15.46.12.63-.07.17-.19.72-.84.91-1.13.2-.29.39-.24.66-.14.26.1 1.69.8 1.98.94.29.14.48.22.55.34.07.12.07.7-.17 1.38Z"/>
           </svg>
           <span>Invia su WhatsApp</span>
@@ -82,31 +88,64 @@
     <!-- Status Banner for Error / Offline -->
     <div id="statusNotice" class="notice hidden" role="status" aria-live="polite"></div>
 
-    <!-- Geolocation Panel -->
-    <section id="geoSection" class="geo-card" aria-label="Allarmi per la tua posizione">
-      <div id="geoPrompt" class="geo-prompt">
-        <div class="geo-prompt-copy">
-          <h2>Allarmi vicino a te</h2>
-          <p>Attiva la posizione per individuare la tua zona di allerta CFR, gli avvisi pertinenti e i fiumi o pluviometri più vicini.</p>
-        </div>
-        <div class="geo-prompt-controls">
-          <button id="geoBtn" class="primary-btn" type="button">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="8"/>
-            </svg>
-            <span id="geoBtnLabel">Trova la mia posizione</span>
-          </button>
-          <div class="geo-select-wrap">
-            <label for="comuneSelect" class="sr-only">Oppure scegli un comune</label>
-            <select id="comuneSelect" class="select-input">
-              <option value="">Oppure scegli un comune</option>
-            </select>
+    <!-- Emergency Command Hero Banner -->
+    <section id="alertHero" class="alert-hero hero-arancione" aria-live="polite">
+      <div class="hero-top">
+        <div class="hero-status-group">
+          <span class="hero-beacon" id="heroBeacon" aria-hidden="true"></span>
+          <div>
+            <div class="hero-headline" id="heroHeadline">Caricamento stato allerta Pistoia...</div>
+            <div class="hero-sub" id="heroSub">Lettura in corso dei sensori CFR Toscana</div>
           </div>
         </div>
-        <div id="geoError" class="geo-error hidden" role="alert"></div>
+        <div class="hero-realtime-box">
+          <div class="hero-countdown mono" id="heroCountdown">Check live tra --s</div>
+          <div class="hero-freshness mono" id="heroFreshness">In attesa dati</div>
+        </div>
       </div>
 
-      <div id="geoResult" class="geo-result hidden"></div>
+      <div id="heroCriticalStrip" class="hero-critical-strip"></div>
+
+      <div class="hero-actions-bar">
+        <button id="heroGeoBtn" class="hero-cta-primary" type="button">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="8"/>
+          </svg>
+          <span id="heroGeoLabel">Trova la mia posizione (GPS)</span>
+        </button>
+        <button id="heroRadarBtn" class="hero-cta-secondary" type="button">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 6a6 6 0 1 0 6 6"/><circle cx="12" cy="12" r="2"/><path d="M12 12l7-7"/>
+          </svg>
+          <span>Radar pioggia live</span>
+        </button>
+        <div class="hero-select-wrap">
+          <label for="comuneSelect" class="sr-only">Oppure scegli il tuo comune</label>
+          <select id="comuneSelect" class="select-input compact-select">
+            <option value="">Oppure scegli un comune...</option>
+          </select>
+        </div>
+      </div>
+      <div id="geoError" class="geo-error hidden" role="alert"></div>
+    </section>
+
+    <!-- Geolocation Personalized Alert Card (shown once GPS or Comune is selected) -->
+    <section id="geoSection" class="geo-card hidden" aria-label="Allarmi per la tua posizione">
+      <div id="geoResult" class="geo-result"></div>
+    </section>
+
+    <!-- Prominent Live 48h Flood & Rain Charts -->
+    <section class="section" aria-labelledby="chartsTitle">
+      <div class="section-head">
+        <div>
+          <h2 id="chartsTitle">Grafici di piena e pioggia live (48 ore)</h2>
+          <p class="section-sub">Fasce colorate per Soglia 1 (gialla) e Soglia 2 (rossa), velocità di salita/calo in cm/h e scatti pioggia ogni 15 minuti.</p>
+        </div>
+      </div>
+      <div id="liveChartsGrid" class="live-charts-grid">
+        <div class="paper-chart-card"><div class="skeleton-row"></div></div>
+        <div class="paper-chart-card"><div class="skeleton-row"></div></div>
+      </div>
     </section>
 
     <!-- Summary KPI Strip -->
@@ -116,15 +155,15 @@
         <strong class="kpi-value" id="kpiAlert">—</strong>
         <span class="kpi-sub" id="kpiAlertSub">In attesa dati</span>
       </div>
-      <div class="kpi-cell">
-        <span class="kpi-label">Fiumi in rosso</span>
+      <div class="kpi-cell" id="kpiRedCell">
+        <span class="kpi-label">Fiumi sopra Soglia 2</span>
         <strong class="kpi-value mono" id="kpiRed">—</strong>
         <span class="kpi-sub" id="kpiRedSub">Pistoia e bacino Ombrone</span>
       </div>
-      <div class="kpi-cell">
-        <span class="kpi-label">Fiumi in giallo</span>
+      <div class="kpi-cell" id="kpiYellowCell">
+        <span class="kpi-label">Fiumi sopra Soglia 1</span>
         <strong class="kpi-value mono" id="kpiYellow">—</strong>
-        <span class="kpi-sub">Sopra soglia 1</span>
+        <span class="kpi-sub">Criticità moderata</span>
       </div>
       <div class="kpi-cell">
         <span class="kpi-label">Pioggia max 24h</span>
@@ -142,7 +181,7 @@
     <section class="section" aria-labelledby="alertsTitle">
       <div class="section-head">
         <div>
-          <h2 id="alertsTitle">Allerte meteo regionali CFR</h2>
+          <h2 id="alertsTitle">Bollettini e allerte regionali CFR</h2>
           <p id="bulletinMeta" class="section-sub">Bollettini ufficiali Centro Funzionale Regione Toscana</p>
         </div>
         <div class="segmented" role="tablist" aria-label="Ambito allerte">
@@ -156,22 +195,8 @@
       </div>
     </section>
 
-    <!-- Prominent Live 48h Charts Section -->
-    <section class="section" aria-labelledby="chartsTitle">
-      <div class="section-head">
-        <div>
-          <h2 id="chartsTitle">Grafici live ultime 48 ore</h2>
-          <p class="section-sub">Andamento idrometrico rispetto alle soglie di guardia e pioggia caduta nelle stazioni più sollecitate.</p>
-        </div>
-      </div>
-      <div id="liveChartsGrid" class="live-charts-grid">
-        <div class="paper-chart-card"><div class="skeleton-row"></div></div>
-        <div class="paper-chart-card"><div class="skeleton-row"></div></div>
-      </div>
-    </section>
-
     <!-- Main Telemetry Tabs -->
-    <section class="section telemetry-section" aria-label="Dati di monitoraggio">
+    <section class="section telemetry-section" id="telemetrySection" aria-label="Dati di monitoraggio">
       <div class="main-tabs" role="tablist" aria-label="Sezioni monitoraggio">
         <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="hydro" id="tabBtnHydro">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
@@ -187,9 +212,9 @@
         </button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="map" id="tabBtnMap">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M9 18l-6 3V6l6-3 6 3 6-3v15l-6 3-6-3z"/><path d="M9 3v15M15 6v15"/>
+            <path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 6a6 6 0 1 0 6 6"/><circle cx="12" cy="12" r="2"/><path d="M12 12l7-7"/>
           </svg>
-          Mappa live
+          Mappa e radar live
         </button>
       </div>
 
@@ -203,7 +228,7 @@
           <div class="toolbar-right">
             <div class="chip-group">
               <button type="button" class="chip active" data-hydro-filter="all">Tutti</button>
-              <button type="button" class="chip" data-hydro-filter="alert">Sopra soglia</button>
+              <button type="button" class="chip" data-hydro-filter="alert">Solo sopra soglia</button>
             </div>
             <input id="hydroSearch" type="search" class="search-input" placeholder="Cerca fiume o stazione..." aria-label="Cerca stazione idrometrica" />
           </div>
@@ -212,7 +237,7 @@
           <span><i class="swatch swatch-green"></i>Sotto soglia</span>
           <span><i class="swatch swatch-yellow"></i>Soglia 1 (gialla)</span>
           <span><i class="swatch swatch-red"></i>Soglia 2 (rossa)</span>
-          <span class="legend-hint">Tocca un fiume per il grafico 48 ore</span>
+          <span class="legend-hint">Tocca un fiume per aprire il grafico 48h</span>
         </div>
         <div id="hydroList" class="station-list"></div>
       </div>
@@ -240,7 +265,7 @@
         <div id="pluvioList" class="station-list"></div>
       </div>
 
-      <!-- TAB 3: Map -->
+      <!-- TAB 3: Map + Live Rain Radar -->
       <div id="panelMap" class="tab-panel hidden" role="tabpanel" aria-labelledby="tabBtnMap">
         <div class="toolbar">
           <div class="segmented">
@@ -248,16 +273,25 @@
             <button type="button" class="seg-btn" data-map-layer="hydro" aria-pressed="false">Idrometri</button>
             <button type="button" class="seg-btn" data-map-layer="pluvio" aria-pressed="false">Pluviometri</button>
           </div>
-          <button type="button" id="mapCenterPtBtn" class="chip">Centra su Pistoia</button>
+          <div class="toolbar-right">
+            <button type="button" id="radarToggleBtn" class="chip active" aria-pressed="true">Radar pioggia ON</button>
+            <button type="button" id="radarPlayBtn" class="chip">Anima ultime 2h</button>
+            <button type="button" id="mapCenterPtBtn" class="chip">Centra su Pistoia</button>
+          </div>
+        </div>
+        <div class="radar-bar" id="radarBar">
+          <span class="radar-dot" aria-hidden="true"></span>
+          <span id="radarTimeLabel" class="mono">Radar precipitazioni live in caricamento...</span>
         </div>
         <div class="map-frame">
-          <div id="cfrMap" class="cfr-map" aria-label="Mappa stazioni CFR Toscana"></div>
+          <div id="cfrMap" class="cfr-map" aria-label="Mappa stazioni CFR Toscana e radar pioggia"></div>
         </div>
         <div class="legend-inline">
           <span><i class="swatch swatch-red"></i>Idro sopra soglia 2</span>
           <span><i class="swatch swatch-yellow"></i>Idro sopra soglia 1</span>
           <span><i class="swatch swatch-green"></i>Idro regolare</span>
-          <span><i class="swatch swatch-rain"></i>Pluviometro (più scuro = più mm/24h)</span>
+          <span><i class="swatch swatch-rain"></i>Pluviometro</span>
+          <span class="legend-hint">Radar live: RainViewer</span>
         </div>
       </div>
     </section>
@@ -266,11 +300,11 @@
   <footer class="footer">
     <div class="container footer-inner">
       <p>
-        Fonte dati ufficiale: <a href="https://www.cfr.toscana.it/" target="_blank" rel="noopener noreferrer">Centro Funzionale Regione Toscana (CFR)</a>.
-        I sensori regionali aggiornano ogni 5–15 minuti; questa pagina si sincronizza ogni 5 minuti via server e controlla nuovi dati ogni 60 secondi nel browser.
+        Fonte dati ufficiale: <a href="https://www.cfr.toscana.it/" target="_blank" rel="noopener noreferrer">Centro Funzionale Regione Toscana (CFR)</a> · Radar precipitazioni live via RainViewer.
+        I sensori regionali trasmettono ogni 5–15 minuti; questa pagina verifica automaticamente nuovi dati ogni 30 secondi con sincronizzazione continua sul server.
       </p>
       <p class="footer-note">
-        Strumento informativo non ufficiale: in caso di emergenza segui sempre le indicazioni della Protezione Civile e del Comune.
+        Strumento di monitoraggio civico non ufficiale: in caso di emergenza segui sempre le disposizioni della Protezione Civile e del tuo Comune.
       </p>
     </div>
   </footer>
